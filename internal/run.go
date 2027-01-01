@@ -2,6 +2,7 @@ package internal
 
 import (
 	"context"
+	"io"
 	"log"
 	"os"
 	"path/filepath"
@@ -35,11 +36,16 @@ func runLatest(ctx context.Context) {
 	sd := &gosdk.SDK{
 		ExtDirs: []string{SDKRootDir()},
 	}
-	goBin := sd.Latest(ctx)
-	log.Println("runLatest, goBin=", goBin)
-	if goBin == "" {
-		log.Fatalln("not found go")
+	// List 按版本从高到低排序，未安装 SDK 时列表可能为空。
+	bins := sd.List(ctx)
+	if len(bins) == 0 {
+		if output := log.Writer(); output != os.Stderr {
+			log.SetOutput(io.MultiWriter(output, os.Stderr))
+		}
+		log.Fatalln("no Go SDK found; install one, for example: smart-go-dl install go1.25")
 	}
+	goBin := bins[0]
+	log.Println("runLatest, goBin=", goBin)
 	root := filepath.Dir(filepath.Dir(goBin))
 	gosdk.RunGo(ctx, root)
 }
